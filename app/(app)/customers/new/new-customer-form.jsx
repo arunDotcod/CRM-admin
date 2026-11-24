@@ -130,7 +130,12 @@ export function NewCustomerForm() {
 
     const result = await submit.run(() => customerApi.create(body));
     if (!result) return;
-    if (result.ownerWasExisting) {
+    if (result.ownerAccount === 'reset_unconfirmed') {
+      toast.success(`${result.name} created`, {
+        description: `${owner.email.trim()} had an account whose email was never confirmed. Its password was cleared and its sessions signed out; the owner gets a set-password email (link valid 7 days).`,
+        duration: 12000,
+      });
+    } else if (result.ownerWasExisting && result.ownerAccount !== 'created') {
       toast.success(`${result.name} created`, {
         description: `${owner.email.trim()} already had an account, so they were added as the owner and got an "added as owner" email.`,
         duration: 10000,

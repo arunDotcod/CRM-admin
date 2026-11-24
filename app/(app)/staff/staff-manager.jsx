@@ -58,7 +58,6 @@ export function StaffManager() {
       setRoleTarget(member);
       return;
     }
-    const isSelf = member.id === me?.id;
     const configs = {
       disable: {
         title: `Disable ${member.name}?`,
@@ -75,26 +74,30 @@ export function StaffManager() {
         title: `Enable ${member.name}?`,
         description: member.totpEnrolled
           ? 'They can sign in again with their password and authenticator app.'
-          : 'They have not finished setup, so they go back to "Setup pending". Resend a setup link if theirs expired.',
+          : 'They have not finished setup, so they go back to "Setup pending" with a new one-time setup link. Their old password stops working.',
         confirmLabel: 'Enable',
+        resultTitle: `Setup link for ${member.name}`,
+        resultDescription: 'They set a new password and authenticator with this link. Any earlier link no longer works.',
         run: async () => {
           const row = await staffApi.enable(member.id);
           replace(row);
           toast.success(`${member.name} is enabled`);
+          return row;
         },
       },
       'reset-totp': {
-        title: `Reset two-step verification for ${member.name}?`,
-        description: isSelf
-          ? 'Your authenticator app is unlinked and you are signed out now. You set up a new one at your next sign-in.'
-          : 'Their authenticator app is unlinked and they are signed out. At their next sign-in they scan a new QR code.',
-        confirmLabel: 'Reset',
+        title: `Reset sign-in for ${member.name}?`,
+        description:
+          'Their password and authenticator app are both cleared and they are signed out everywhere. You get a one-time setup link to pass on; with it they choose a new password and scan a new QR code. Until then they cannot sign in.',
+        confirmLabel: 'Reset and create link',
         destructive: true,
+        resultTitle: `Setup link for ${member.name}`,
+        resultDescription: 'Send this to them over a channel you trust. Their old password no longer works.',
         run: async () => {
           const row = await staffApi.resetTotp(member.id);
           replace(row);
-          toast.success(`Two-step verification reset for ${member.name}`);
-          if (isSelf) await reloadMe().catch(() => {});
+          toast.success(`Sign-in reset for ${member.name}`);
+          return row;
         },
       },
       'resend-setup': {

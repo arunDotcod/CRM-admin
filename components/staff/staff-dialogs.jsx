@@ -315,8 +315,8 @@ export function ConfirmActionDialog({ action, onOpenChange }) {
         {result ? (
           <>
             <DialogHeader>
-              <DialogTitle>New setup link for {result.name}</DialogTitle>
-              <DialogDescription>The previous link no longer works.</DialogDescription>
+              <DialogTitle>{action?.resultTitle || `New setup link for ${result.name}`}</DialogTitle>
+              <DialogDescription>{action?.resultDescription || 'The previous link no longer works.'}</DialogDescription>
             </DialogHeader>
             <SetupLinkPanel
               name={result.name}

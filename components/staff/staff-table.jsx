@@ -78,9 +78,9 @@ function RowActions({ member, isSelf, onAction }) {
             <Mail /> Resend setup link
           </DropdownMenuItem>
         ) : null}
-        {member.totpEnrolled ? (
+        {member.totpEnrolled && !isSelf ? (
           <DropdownMenuItem onSelect={() => onAction('reset-totp', member)}>
-            <KeyRound /> Reset two-step verification
+            <KeyRound /> Reset sign-in (password and two-step)
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
