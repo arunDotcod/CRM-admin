@@ -52,7 +52,7 @@ UI only hides what a role can't use.
 | `/` | Home: counter tiles (each links to a pre-filtered Customers list) and the pending verification queue |
 | `/customers` | Search, filters in the URL, sort, "Load more", **Export CSV**, **New customer** |
 | `/customers/new` | Create a customer (organization, profile, owner, subscription) |
-| `/customers/[id]?tab=` | Overview, Subscription, Usage, Workspace, Activity + the action bar (Verify, Reject, Reopen, Suspend, Reactivate, Edit profile, Resend link, Mark email confirmed) |
+| `/customers/detail/?id=…&tab=` | Overview, Subscription, Usage, Workspace, Activity + the action bar (Verify, Reject, Reopen, Suspend, Reactivate, Edit profile, Resend link, Mark email confirmed) |
 | `/staff` | Invite (shows a one-time setup link to copy; no email yet), edit, disable / enable, reset two-step, resend setup link |
 | `/audit` | Every staff action; filters for staff, organization, action, date |
 | `/settings` | Signup alert emails, default limits, grace days, pending seat cap, expiry notice days |
@@ -81,9 +81,9 @@ UI only hides what a role can't use.
 
 | Var | Default | Notes |
 | --- | --- | --- |
-| `API_PROXY_TARGET` | `http://127.0.0.1:4100` | Nest API origin for the `/api/v1/admin/*` rewrite in `next.config.js`. Baked in at build time. On the server keep the default (API on the same host). |
+| `API_PROXY_TARGET` | `http://127.0.0.1:4100` | **`next dev` only**: Nest API origin for the dev-only `/api/v1/admin/*` rewrite in `next.config.js`. Production builds ignore it; nginx proxies the API there. |
 | `NEXT_PUBLIC_API_ORIGIN` | unset | **Leave unset** everywhere. The browser must call same-origin `/api/v1/admin` so the `SameSite=Strict` refresh cookie is sent. `deploy.sh` warns if it is set. |
-| `NEXT_DIST_DIR` | `.next` | Separate build folder while a dev server runs. |
+| `NEXT_DIST_DIR` | `.next` | Separate build cache folder while a dev server runs. The export itself always goes to `out/`. |
 
 Backend (`CRM-backend-server/.env`; on the server `/var/www/dotcod-crm/.env.backend`). The admin
 API is **off** (every `/api/v1/admin/*` → 404) unless both `ADMIN_PORTAL_ORIGIN` and
@@ -146,37 +146,50 @@ Local test data: `CRM-backend-server/scripts/seed-bo17-admin-customers.ts` (slug
 npm run build
 ```
 
-```bash
-npm start
-```
+`output: 'export'` with `trailingSlash: true`: the build is a folder of plain files in **`out/`**
+(`out/index.html`, `out/customers/index.html`, `out/_next/static/…`). There is no `server.js`, no
+`npm start` and no Node process in production. Every screen is client-rendered (auth is
+`useAuth` in the browser), so nothing is lost.
 
-`output: 'standalone'`, like the portal. `next.config.js` sets `X-Frame-Options: DENY`,
-`frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and removes
-`X-Powered-By`.
+- The customer detail page is **`/customers/detail/?id=<id>`** (static export has no dynamic
+  `[id]` segment). Build links with `customerDetailPath(id)` from `lib/customers.js`.
+- Static export cannot run `rewrites()` or `headers()`. nginx does both: it proxies
+  `/api/v1/admin/*` to the API and sets `X-Frame-Options: DENY`, `frame-ancestors 'none'`,
+  `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`. See
+  [`deploy/nginx-admin.conf.example`](deploy/nginx-admin.conf.example). `next dev` keeps a
+  dev-only rewrite to `API_PROXY_TARGET`.
+
+To try a build locally, serve `out/` with any static server that also proxies `/api/v1/admin`
+to the API (or nginx with the example config).
 
 ## Deploy (demo)
 
-The demo server runs everything from `/var/www/dotcod-crm` with PM2 and nginx, deployed by
-`hosting/deploy.sh` (in the CRM workspace root, copied to the server):
+The demo server runs everything from `/var/www/dotcod-crm`, deployed by `hosting/deploy.sh` (in
+the CRM workspace root, copied to the server). The admin app has **no PM2 process**: nginx serves
+its static export.
 
 ```bash
 cd /var/www/dotcod-crm && ./deploy.sh admin
 ```
 
 `deploy.sh admin` pulls `main` of `git@github.com:arunDotcod/CRM-admin.git` into
-`/var/www/dotcod-crm/CRM-admin`, runs `npm ci` + `npm run build`, copies `static/` and `public/`
-into the standalone bundle and (re)starts PM2 app **`dotcod-admin`** on `127.0.0.1:3300`.
-Override the branch with `ADMIN_BRANCH=… ./deploy.sh admin`. Deploy the backend first
+`/var/www/dotcod-crm/CRM-admin`, runs `npm ci` + `npm run build`, and leaves the export in
+`/var/www/dotcod-crm/CRM-admin/out`, which nginx serves directly (no restart needed; HTML is
+`no-cache`, `/_next/static/` is immutable). Override the branch with `ADMIN_BRANCH=… ./deploy.sh admin`. Deploy the backend first
 (`./deploy.sh backend`) when admin screens need new API routes; it also runs
 `prisma migrate deploy`.
 
 nginx for `admin-demo-crm.dotcod.in` (TLS by Let's Encrypt, HTTP → HTTPS redirect):
 
-- `/` → `http://127.0.0.1:3300` (Next).
-- `/api/v1/admin/` → `http://127.0.0.1:4100` (backend), or let Next's rewrite proxy it. Either
-  way the browser path is `/api/v1/admin/...`, which matches the cookie path.
+- `/` → files from `CRM-admin/out` (`try_files $uri $uri/ $uri.html =404`, 404 → `/404.html`).
+- `/api/v1/admin/` → `http://127.0.0.1:4100` (backend) with `Host`, `Origin`,
+  `X-Forwarded-For` and `X-Forwarded-Proto` passed. The browser path is `/api/v1/admin/...`,
+  which matches the cookie path.
+- The security headers above, with `always`, on every location.
 - Nothing else of the backend is exposed on this host (customer `/api/v1/*` and `/rest/*` → the
-  Next 404 page).
+  exported 404 page).
+
+The full server block is [`deploy/nginx-admin.conf.example`](deploy/nginx-admin.conf.example).
 
 Checks after a deploy (from anywhere):
 

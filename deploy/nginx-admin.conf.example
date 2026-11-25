@@ -1,0 +1,82 @@
+# Dotcod Admin (CRM-admin): nginx serves the static export and proxies the admin API.
+#
+# `npm run build` writes the export to CRM-admin/out/. There is no Node or PM2 process for the
+# admin app: copy (or point `root` at) that folder and reload nginx.
+#
+# This replaces what next.config.js did under `output: 'standalone'`:
+#   - the /api/v1/admin/* rewrite to the Nest API (same origin, so the staff refresh cookie
+#     `dotcod_admin_rt`, Path /api/v1/admin/auth, SameSite=Strict, is sent), and
+#   - the staff security headers (never framed, no referrer, never indexed).
+#
+# nginx gotcha: a location that has any `add_header` drops every add_header from the server
+# block, so each location below repeats the security headers.
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name admin-demo-crm.dotcod.in;
+
+    # ssl_certificate     /etc/letsencrypt/live/admin-demo-crm.dotcod.in/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/admin-demo-crm.dotcod.in/privkey.pem;
+
+    root /var/www/dotcod-crm/CRM-admin/out;
+    index index.html;
+    server_tokens off;
+
+    # Admin API only. The customer API (/api/v1/*, /rest/*) is not exposed on this host.
+    location /api/v1/admin/ {
+        proxy_pass http://127.0.0.1:4100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # The API refuses admin routes whose Origin is not ADMIN_PORTAL_ORIGIN; pass it as sent.
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # Hashed build assets: safe to cache forever.
+    location /_next/static/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        try_files $uri =404;
+    }
+
+    # Pages (trailingSlash: true → /customers/ is customers/index.html; the customer detail page
+    # is /customers/detail/?id=…). HTML must be revalidated so a deploy is picked up at once.
+    location / {
+        # `=404` (not a bare /404.html fallback) so unknown paths answer 404, not 200.
+        try_files $uri $uri/ $uri.html =404;
+
+        add_header Cache-Control "no-cache" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # Unknown paths get the exported 404 page with a real 404 status.
+    location = /404.html {
+        internal;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+    error_page 404 /404.html;
+}
+
+server {
+    listen 80;
+    server_name admin-demo-crm.dotcod.in;
+    return 301 https://$host$request_uri;
+}
