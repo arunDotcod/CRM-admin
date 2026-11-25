@@ -287,6 +287,20 @@ export function CustomerDetail({ id }) {
   );
 }
 
+/** Reads `?id=` (static export, no `[id]` segment); without one, the unknown-customer state. */
+export function CustomerDetailFromQuery() {
+  const id = useSearchParams().get('id');
+  if (!id) {
+    return (
+      <>
+        <BackLink />
+        <ErrorState message="This customer does not exist or was deleted." />
+      </>
+    );
+  }
+  return <CustomerDetail key={id} id={id} />;
+}
+
 function BackLink() {
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">

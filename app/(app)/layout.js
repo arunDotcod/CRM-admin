@@ -14,7 +14,9 @@ export default function ProtectedLayout({ children }) {
 
   useEffect(() => {
     if (status === 'anonymous') {
-      const next = pathname && pathname !== '/' ? `?next=${encodeURIComponent(pathname)}` : '';
+      // Keep the query string: some pages (customer detail) carry their id there.
+      const target = `${pathname || '/'}${typeof window !== 'undefined' ? window.location.search : ''}`;
+      const next = target !== '/' ? `?next=${encodeURIComponent(target)}` : '';
       router.replace(`/login${next}`);
     }
   }, [status, pathname, router]);

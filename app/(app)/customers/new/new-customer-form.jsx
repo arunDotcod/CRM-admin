@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { customerApi, scopedErrors } from '@/lib/customer-detail';
+import { customerDetailPath } from '@/lib/customers';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -146,7 +147,7 @@ export function NewCustomerForm() {
         duration: 8000,
       });
     }
-    router.push(`/customers/${encodeURIComponent(result.id)}`);
+    router.push(customerDetailPath(result.id));
   };
 
   return (

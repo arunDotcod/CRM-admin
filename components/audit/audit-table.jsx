@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { formatDateTime } from '@/lib/customers';
+import { customerDetailPath, formatDateTime } from '@/lib/customers';
 import { actionLabel, actionTone, formatValue, hasDetails, splitMetadata, summarize } from '@/lib/audit';
 import { cn } from '@/lib/utils';
 
@@ -125,7 +125,7 @@ export function AuditTable({ items, onFilter }) {
                   <>
                     <span className="text-muted-foreground"> · </span>
                     <Link
-                      href={`/customers/${encodeURIComponent(item.organization.id)}`}
+                      href={customerDetailPath(item.organization.id)}
                       className="font-medium hover:text-brand hover:underline"
                     >
                       {item.organization.name}
@@ -207,7 +207,7 @@ export function AuditTable({ items, onFilter }) {
                   <td className={cn(td, 'text-sm')}>
                     {item.organization ? (
                       <Link
-                        href={`/customers/${encodeURIComponent(item.organization.id)}`}
+                        href={customerDetailPath(item.organization.id)}
                         className="block max-w-[180px] truncate font-medium hover:text-brand hover:underline"
                       >
                         {item.organization.name}

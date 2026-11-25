@@ -6,7 +6,7 @@ import { AlertTriangle, UserCog } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from '@/components/customers/status-badge';
 import { UsageMeter } from '@/components/customers/usage-meter';
-import { CHANNEL_LABELS, daysUntil, formatDate, formatDateTime, formatRelative } from '@/lib/customers';
+import { CHANNEL_LABELS, customerDetailPath, daysUntil, formatDate, formatDateTime, formatRelative } from '@/lib/customers';
 
 const OVER_LIMIT_LABELS = {
   max_ai_employees: 'More AI employees than the plan allows',
@@ -36,7 +36,7 @@ function Organization({ item }) {
   return (
     <div className="min-w-0 max-w-[240px]">
       <Link
-        href={`/customers/${encodeURIComponent(item.id)}`}
+        href={customerDetailPath(item.id)}
         className="block truncate text-sm font-medium text-foreground hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         onClick={(event) => event.stopPropagation()}
       >
@@ -132,7 +132,7 @@ export function CustomerTable({ items, footer }) {
               <tr
                 key={item.id}
                 className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40"
-                onClick={() => router.push(`/customers/${encodeURIComponent(item.id)}`)}
+                onClick={() => router.push(customerDetailPath(item.id))}
               >
                 <td className={td}>
                   <Organization item={item} />
@@ -198,7 +198,7 @@ export function PendingQueueTable({ items }) {
                 <tr
                   key={item.id}
                   className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40"
-                  onClick={() => router.push(`/customers/${encodeURIComponent(item.id)}`)}
+                  onClick={() => router.push(customerDetailPath(item.id))}
                 >
                   <td className={td}>
                     <Organization item={item} />

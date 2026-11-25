@@ -1,35 +1,33 @@
-// Dotcod Admin (Slice BO, BO16). Browser calls go to same-origin /api/v1/admin/*, which Next
-// rewrites to the Nest API, so the staff refresh cookie (`dotcod_admin_rt`, Path
-// /api/v1/admin/auth, SameSite=Strict) stays first-party. The browser's Origin header is passed
-// through, and the API refuses admin routes whose Origin is not ADMIN_PORTAL_ORIGIN.
+// Dotcod Admin (Slice BO, BO16). `next build` writes a static export to `out/` that nginx serves
+// as plain files: there is no Node process in production.
+//
+// Static export cannot run rewrites() or headers(), so nginx takes over both jobs; see
+// deploy/nginx-admin.conf.example. It proxies same-origin /api/v1/admin/* to the Nest API (the
+// staff refresh cookie `dotcod_admin_rt`, Path /api/v1/admin/auth, SameSite=Strict, stays
+// first-party; Origin is passed through and must equal ADMIN_PORTAL_ORIGIN) and sets the staff
+// security headers (no framing, no referrer, noindex).
+//
+// `next dev` has no nginx in front, so the API rewrite is kept for development only (dev still
+// applies rewrites under `output: 'export'`; production builds never see it).
 const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'http://127.0.0.1:4100';
-
-// Staff screens must never be framed, cached by shared caches, or indexed.
-const ADMIN_SECURITY_HEADERS = [
-  { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-  { key: 'Referrer-Policy', value: 'no-referrer' },
-  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-];
+const isDev = process.env.NODE_ENV !== 'production';
 
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
-  output: 'standalone',
+  output: 'export',
+  trailingSlash: true,
   poweredByHeader: false,
-  async headers() {
-    return [{ source: '/:path*', headers: ADMIN_SECURITY_HEADERS }];
-  },
-  async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          // Only the admin API is proxied: this app never talks to customer routes.
-          source: '/api/v1/admin/:path*',
-          destination: `${API_PROXY_TARGET.replace(/\/$/, '')}/api/v1/admin/:path*`,
-        },
-      ],
-    };
-  },
 };
+
+if (isDev) {
+  nextConfig.rewrites = async () => ({
+    beforeFiles: [
+      {
+        source: '/api/v1/admin/:path*',
+        destination: `${API_PROXY_TARGET.replace(/\/$/, '')}/api/v1/admin/:path*`,
+      },
+    ],
+  });
+}
 
 module.exports = nextConfig;
