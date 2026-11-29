@@ -4,12 +4,15 @@
  * SubscriptionInput form (api-contracts §12.4), shared by Verify, New customer and Add/Renew.
  * Dates are calendar days in the staff member's local time: a period "ends on" a day means it
  * ends at 00:00 that day. Limits are prefilled from `GET /admin/settings` `defaultLimits`.
+ * Slice FIN-A: a Plan dropdown prefills limits (and, for SUPER_ADMIN, the price) — see
+ * pricing-fields.jsx.
  */
 import { cn } from '@/lib/utils';
 import { CHANNELS, CHANNEL_LABELS } from '@/lib/customers';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { PricingFields, pricingDefaults, toPricingInput, validatePricing } from './pricing-fields';
 
 export const LIMIT_FIELDS = [
   { key: 'aiMonthlyReplies', label: 'AI replies / month', min: 0, max: 10_000_000 },
@@ -64,6 +67,7 @@ export function subscriptionDefaults(settings, { startMode = 'now', startDay } =
     maxSeats: String(d.maxSeats),
     channels: [...(d.channels || [])],
     note: '',
+    ...pricingDefaults(),
   };
 }
 
@@ -104,6 +108,7 @@ export function validateSubscription(values, { requireEnd = true, minStartDay } 
     else if (values.startMode !== 'renew' && values.endDate <= start) errors.endsAt = 'The end date must be after the start date.';
   }
   if ((values.note || '').length > 500) errors.note = 'At most 500 characters.';
+  Object.assign(errors, validatePricing(values));
   return errors;
 }
 
@@ -117,6 +122,7 @@ export function toSubscriptionInput(values) {
   if (values.startMode === 'date') body.startsAt = dayToIso(values.startDate);
   if (values.startMode === 'renew') body.renew = true;
   if (values.note?.trim()) body.note = values.note.trim();
+  Object.assign(body, toPricingInput(values));
   return body;
 }
 
@@ -156,6 +162,7 @@ export function SubscriptionForm({
   renewLabel = 'When the current period ends',
   showNote = true,
   showStart = true,
+  showPricing = true,
 }) {
   const set = (patch) => onChange({ ...values, ...patch });
   const id = (name) => `${idPrefix}-${name}`;
@@ -277,6 +284,10 @@ export function SubscriptionForm({
         </div>
         <FieldError id={`${id('channels')}-error`}>{errors['limits.channels']}</FieldError>
       </fieldset>
+
+      {showPricing ? (
+        <PricingFields idPrefix={idPrefix} values={values} onChange={onChange} errors={errors} disabled={disabled} />
+      ) : null}
 
       {showNote ? (
         <Field id={id('note')} label="Subscription note (staff only)" error={errors.note}>

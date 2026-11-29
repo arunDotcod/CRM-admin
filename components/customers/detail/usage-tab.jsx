@@ -15,6 +15,7 @@ import { ErrorState } from '@/components/common/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UsageMeter } from '@/components/customers/usage-meter';
 import { Section } from './overview-tab';
+import { STAFF_PERMISSIONS, useAuth } from '@/lib/auth';
 
 const SERIES = [
   { key: 'WHATSAPP', color: '#2a78d6' },
@@ -168,7 +169,8 @@ function RepliesChart({ months, limit }) {
   );
 }
 
-function UsageTable({ months }) {
+/** `costs`: show the est. AI cost and voice cost columns (admin.finance.read only, F10). */
+function UsageTable({ months, costs }) {
   const rows = [];
   for (const m of months) {
     const channels = m.byChannel.length ? m.byChannel : [null];
@@ -181,7 +183,7 @@ function UsageTable({ months }) {
   const td = 'px-3 py-2 text-right tabular-nums';
   return (
     <div className="relative -m-4 overflow-x-auto">
-      <table className="w-full min-w-[900px] border-collapse text-sm">
+      <table className={`w-full ${costs ? 'min-w-[900px]' : 'min-w-[760px]'} border-collapse text-sm`}>
         <thead className="border-b border-border bg-muted/40">
           <tr>
             <th className={`${thBase} text-left`}>Month</th>
@@ -190,11 +192,11 @@ function UsageTable({ months }) {
             <th className={th}>Runs</th>
             <th className={th}>Input tokens</th>
             <th className={th}>Output tokens</th>
-            <th className={th}>Est. AI cost</th>
+            {costs ? <th className={th}>Est. AI cost</th> : null}
             <th className={th}>STT seconds</th>
             <th className={th}>Voice min</th>
             <th className={th}>Calls</th>
-            <th className={th}>Voice cost</th>
+            {costs ? <th className={th}>Voice cost</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -210,13 +212,15 @@ function UsageTable({ months }) {
               <td className={td}>{c ? formatNumber(c.runs) : '—'}</td>
               <td className={td}>{c ? formatNumber(c.inputTokens) : '—'}</td>
               <td className={td}>{c ? formatNumber(c.outputTokens) : '—'}</td>
-              <td className={td}>{c ? formatMicros(c.estimatedCostMicros) : '—'}</td>
+              {costs ? <td className={td}>{c ? formatMicros(c.estimatedCostMicros) : '—'}</td> : null}
               <td className={td}>{c ? formatNumber(c.sttSeconds) : '—'}</td>
               {first ? (
                 <>
                   <td rowSpan={span} className={`${td} align-top`}>{formatNumber(m.voice?.minutes ?? 0)}</td>
                   <td rowSpan={span} className={`${td} align-top`}>{formatNumber(m.voice?.calls ?? 0)}</td>
-                  <td rowSpan={span} className={`${td} align-top`}>{formatMicros(m.voice?.providerCostMicros ?? 0)}</td>
+                  {costs ? (
+                    <td rowSpan={span} className={`${td} align-top`}>{formatMicros(m.voice?.providerCostMicros ?? 0)}</td>
+                  ) : null}
                 </>
               ) : null}
             </tr>
@@ -228,6 +232,8 @@ function UsageTable({ months }) {
 }
 
 export function UsageTab({ customerId }) {
+  const { can } = useAuth();
+  const costs = can(STAFF_PERMISSIONS.FINANCE_READ);
   const [state, setState] = useState({ loading: true, data: null, error: null });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -271,7 +277,7 @@ export function UsageTab({ customerId }) {
         <RepliesChart months={months} limit={cm.aiRepliesLimit} />
       </Section>
       <Section title="Monthly detail">
-        <UsageTable months={months} />
+        <UsageTable months={months} costs={costs} />
       </Section>
     </div>
   );

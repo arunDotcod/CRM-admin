@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/states';
 import { CustomerTable } from '@/components/customers/customer-table';
+import { useAuth } from '@/lib/auth';
 import { StatusBadge } from '@/components/customers/status-badge';
 
 const SEARCH_DEBOUNCE_MS = 350;
@@ -116,6 +117,9 @@ export function CustomersList() {
   );
 
   const update = useCallback((patch) => navigate({ ...filters, ...patch }), [filters, navigate]);
+  const { can } = useAuth();
+  const sorts = SORTS.filter((sort) => !sort.permission || can(sort.permission));
+  const setSort = (value) => update({ sort: value === DEFAULT_SORT ? '' : value });
 
   // The queue shortcut overrides verification/email on the API; turn it into the plain filters
   // before the user edits one of those so the result matches what the controls show.
@@ -226,10 +230,10 @@ export function CustomersList() {
           <select
             aria-label="Sort"
             value={filters.sort || DEFAULT_SORT}
-            onChange={(event) => update({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
+            onChange={(event) => setSort(event.target.value)}
             className={cn(selectClass, 'min-w-0 flex-1 sm:flex-none')}
           >
-            {SORTS.map((sort) => (
+            {sorts.map((sort) => (
               <option key={sort.value} value={sort.value}>
                 {sort.label}
               </option>
@@ -392,6 +396,8 @@ export function CustomersList() {
       ) : (
         <CustomerTable
           items={items}
+          sort={filters.sort || DEFAULT_SORT}
+          onSort={setSort}
           footer={
             <div className="flex flex-col items-center justify-between gap-2 border-t border-border px-3 py-2.5 text-xs text-muted-foreground sm:flex-row">
               <span aria-live="polite">

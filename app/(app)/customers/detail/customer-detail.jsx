@@ -41,6 +41,7 @@ import { SubscriptionTab } from '@/components/customers/detail/subscription-tab'
 import { UsageTab } from '@/components/customers/detail/usage-tab';
 import { WorkspaceTab } from '@/components/customers/detail/workspace-tab';
 import { ActivityTab } from '@/components/customers/detail/activity-tab';
+import { FinanceTab } from '@/components/customers/detail/finance-tab';
 import {
   AddSubscriptionDialog,
   CancelSubscriptionDialog,
@@ -53,6 +54,8 @@ const TABS = [
   { value: 'usage', label: 'Usage' },
   { value: 'workspace', label: 'Workspace' },
   { value: 'activity', label: 'Activity' },
+  // Slice FIN-A: revenue, charges, payments (admin.finance.read).
+  { value: 'finance', label: 'Finance', permission: 'admin.finance.read' },
 ];
 
 function ActionBar({ actions, open, onResend, resendBusy }) {
@@ -111,7 +114,8 @@ export function CustomerDetail({ id }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab = TABS.some((t) => t.value === tabParam) ? tabParam : 'overview';
+  const tabs = TABS.filter((t) => !t.permission || can(t.permission));
+  const tab = tabs.some((t) => t.value === tabParam) ? tabParam : 'overview';
 
   const [customer, setCustomer] = useState(null);
   const [error, setError] = useState(null);
@@ -243,7 +247,7 @@ export function CustomerDetail({ id }) {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsList>
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
                 {t.label}
               </TabsTrigger>
@@ -270,6 +274,9 @@ export function CustomerDetail({ id }) {
         </TabsContent>
         <TabsContent value="activity" className="mt-4">
           {tab === 'activity' ? <ActivityTab customerId={customer.id} refreshKey={refreshKey} /> : null}
+        </TabsContent>
+        <TabsContent value="finance" className="mt-4">
+          {tab === 'finance' ? <FinanceTab customerId={customer.id} key={refreshKey} /> : null}
         </TabsContent>
       </Tabs>
 

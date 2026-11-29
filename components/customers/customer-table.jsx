@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, UserCog } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, UserCog } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from '@/components/customers/status-badge';
 import { UsageMeter } from '@/components/customers/usage-meter';
 import { CHANNEL_LABELS, customerDetailPath, daysUntil, formatDate, formatDateTime, formatRelative } from '@/lib/customers';
+import { STAFF_PERMISSIONS, useAuth } from '@/lib/auth';
+import { formatMoney } from '@/lib/finance';
 
 const OVER_LIMIT_LABELS = {
   max_ai_employees: 'More AI employees than the plan allows',
@@ -106,13 +108,34 @@ function Employees({ item }) {
   );
 }
 
-/** Full customer list table (Customers page). The table scrolls inside its container. */
-export function CustomerTable({ items, footer }) {
+/** Plan column (Slice FIN-A): the current subscription's plan, "Custom" without one, — with none. */
+function PlanCell({ pricing }) {
+  if (pricing?.plan) return <span className="whitespace-nowrap text-sm">{pricing.plan.name}</span>;
+  return <span className="text-sm text-muted-foreground">{pricing?.custom ? 'Custom' : '—'}</span>;
+}
+
+/** MRR column: what the customer earns Dotcod per month now (₹0 = unpriced, trial or not earning). */
+function MrrCell({ pricing }) {
+  const mrr = pricing?.mrrMinor ?? 0;
+  return (
+    <span className={cn('whitespace-nowrap text-sm tabular-nums', !mrr && 'text-muted-foreground')}>
+      {formatMoney(mrr, pricing?.currency || 'INR')}
+    </span>
+  );
+}
+
+/**
+ * Full customer list table (Customers page). The table scrolls inside its container. Plan and
+ * MRR columns only for staff with admin.finance.read (the API leaves `pricing` out otherwise).
+ */
+export function CustomerTable({ items, footer, sort, onSort }) {
   const router = useRouter();
+  const { can } = useAuth();
+  const finance = can(STAFF_PERMISSIONS.FINANCE_READ);
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-background">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1180px] border-collapse">
+        <table className={cn('w-full border-collapse', finance ? 'min-w-[1360px]' : 'min-w-[1180px]')}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
               <th className={th}>Organization</th>
@@ -121,6 +144,35 @@ export function CustomerTable({ items, footer }) {
               <th className={th}>Verification</th>
               <th className={th}>State</th>
               <th className={th}>Period end</th>
+              {finance ? (
+                <>
+                  <th className={th}>Plan</th>
+                  <th
+                    className={cn(th, 'text-right')}
+                    aria-sort={sort === '-mrr' ? 'descending' : sort === 'mrr' ? 'ascending' : undefined}
+                  >
+                    {onSort ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title="Monthly recurring revenue now (yearly plans count as 1/12). Click to sort."
+                        onClick={() => onSort(sort === '-mrr' ? 'mrr' : '-mrr')}
+                      >
+                        MRR
+                        {sort === '-mrr' ? (
+                          <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                        ) : sort === 'mrr' ? (
+                          <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      'MRR'
+                    )}
+                  </th>
+                </>
+              ) : null}
               <th className={th}>AI replies (month)</th>
               <th className={th}>Voice min (month)</th>
               <th className={th}>Employees</th>
@@ -152,6 +204,16 @@ export function CustomerTable({ items, footer }) {
                 <td className={td}>
                   <PeriodEnd entitlement={item.entitlement} />
                 </td>
+                {finance ? (
+                  <>
+                    <td className={td}>
+                      <PlanCell pricing={item.pricing} />
+                    </td>
+                    <td className={cn(td, 'text-right')}>
+                      <MrrCell pricing={item.pricing} />
+                    </td>
+                  </>
+                ) : null}
                 <td className={td}>
                   <UsageMeter used={item.usage?.aiReplies} limit={item.entitlement?.limits?.aiMonthlyReplies} />
                 </td>

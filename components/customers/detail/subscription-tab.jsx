@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/states';
 import { StatusBadge } from '@/components/customers/status-badge';
 import { Facts, OverLimitBanner, Section } from './overview-tab';
+import { META_FEES_LABELS, formatMoney, priceText } from '@/lib/finance';
 
 export function SubscriptionStatus({ status }) {
   const meta = SUBSCRIPTION_STATUS_META[status] || { label: status, className: 'border-slate-300 bg-background' };
@@ -38,9 +39,36 @@ function Over({ used, limit }) {
 function LimitFacts({ subscription, customer }) {
   const l = subscription.limits;
   const missing = (customer.connectedChannels || []).filter((c) => !l.channels.includes(c));
+  // FIN-A: `pricing` is present only for staff with admin.finance.read (the API strips it).
+  const p = subscription.pricing;
+  const pricingFacts = p
+    ? [
+        { label: 'Plan', value: p.plan ? p.plan.name : 'Custom' },
+        {
+          label: 'Price (excl. GST)',
+          value: (
+            <span>
+              {priceText(p)}
+              {p.discountMinor ? (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  list {formatMoney(p.listAmountMinor, p.currency)}, discount {formatMoney(p.discountMinor, p.currency)}
+                </span>
+              ) : null}
+              {!p.amountMinor ? (
+                <span className="ml-2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                  Unpriced
+                </span>
+              ) : null}
+            </span>
+          ),
+        },
+        { label: 'Meta fees', value: META_FEES_LABELS[p.metaFeesPaidBy] || p.metaFeesPaidBy },
+      ]
+    : [];
   return (
     <Facts
       items={[
+        ...pricingFacts,
         { label: 'AI replies / month', value: formatNumber(l.aiMonthlyReplies) },
         { label: 'Voice minutes / month', value: formatNumber(l.voiceMonthlyMinutes) },
         { label: 'AI employees (in use / limit)', value: <Over used={customer.aiEmployees} limit={l.maxAiEmployees} /> },
@@ -111,7 +139,7 @@ export function SubscriptionTab({ customer, actions, onAdd, onEdit, onCancel }) 
               <div className="flex flex-wrap gap-2">
                 {editable(current) ? (
                   <Button size="sm" variant="outline" onClick={() => onEdit(current)}>
-                    <Pencil /> Edit end date / limits
+                    <Pencil /> Edit end date / limits / price
                   </Button>
                 ) : null}
                 {cancelable(current) ? (
@@ -165,6 +193,12 @@ export function SubscriptionTab({ customer, actions, onAdd, onEdit, onCancel }) 
                         {s.limits.maxAiEmployees} employees · {s.limits.maxSeats} seats ·{' '}
                         {s.limits.channels.map((c) => CHANNEL_LABELS[c] || c).join(', ') || 'no channels'}
                       </p>
+                      {s.pricing ? (
+                        <p className="mt-1 font-medium text-foreground">
+                          {s.pricing.plan ? `${s.pricing.plan.name} · ` : ''}
+                          {priceText(s.pricing)}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs">
                       <p>{formatDate(s.createdAt)}</p>

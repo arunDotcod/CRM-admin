@@ -20,6 +20,7 @@ import {
   toSubscriptionInput,
   validateSubscription,
 } from './subscription-form';
+import { pricingChanges, pricingFromSubscription } from './pricing-fields';
 
 function Warnings({ items }) {
   if (!items.length) return null;
@@ -74,6 +75,9 @@ export function AddSubscriptionDialog({ open, onOpenChange, customer, onDone, on
         graceDays: String(base.graceDays ?? v.graceDays),
       });
     }
+    // FIN-A: a renewal carries the previous plan and price over (the API does the same when
+    // no pricing is sent, e.g. for OPS).
+    if (base?.pricing) Object.assign(v, pricingFromSubscription(base.pricing));
     setValues(v);
     setClientErrors({});
     submit.reset();
@@ -166,6 +170,7 @@ export function EditSubscriptionDialog({ open, onOpenChange, customer, subscript
       maxSeats: String(s.limits.maxSeats),
       channels: [...s.limits.channels],
       note: s.note || '',
+      ...pricingFromSubscription(s.pricing),
     };
   };
 
@@ -198,6 +203,7 @@ export function EditSubscriptionDialog({ open, onOpenChange, customer, subscript
     const limits = limitsFromValues(values);
     if (JSON.stringify(limits) !== JSON.stringify(limitsFromValues(before))) body.limits = limits;
     if (values.note.trim() !== before.note.trim()) body.note = values.note.trim() || null;
+    Object.assign(body, pricingChanges(values, before));
     if (!Object.keys(body).length) {
       onOpenChange(false);
       return;
