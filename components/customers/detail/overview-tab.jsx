@@ -7,6 +7,7 @@ import { OVER_LIMIT_COPY } from '@/lib/customer-detail';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/customers/status-badge';
 import { UsageMeter } from '@/components/customers/usage-meter';
+import { CustomActionsPilot } from '@/components/customers/detail/custom-actions-pilot';
 
 export function Section({ title, action, children, className }) {
   return (
@@ -70,7 +71,7 @@ export function OverLimitBanner({ customer, className }) {
   );
 }
 
-export function OverviewTab({ customer, actions, onEditProfile }) {
+export function OverviewTab({ customer, actions, onEditProfile, canEditFeatures = false, onCustomerUpdated }) {
   const profile = customer.profile || {};
   const owner = customer.owner;
   const v = customer.verificationDetail || {};
@@ -106,6 +107,8 @@ export function OverviewTab({ customer, actions, onEditProfile }) {
             ]}
           />
         </Section>
+
+        <CustomActionsPilot customer={customer} canEdit={canEditFeatures} onUpdated={onCustomerUpdated} />
 
         <Section title="Verification">
           <Facts

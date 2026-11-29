@@ -255,7 +255,13 @@ export function CustomerDetail({ id }) {
           </TabsList>
         </div>
         <TabsContent value="overview" className="mt-4">
-          <OverviewTab customer={customer} actions={actions} onEditProfile={() => setDialog({ kind: 'profile' })} />
+          <OverviewTab
+            customer={customer}
+            actions={actions}
+            onEditProfile={() => setDialog({ kind: 'profile' })}
+            canEditFeatures={can('admin.subscriptions.write')}
+            onCustomerUpdated={setCustomer}
+          />
         </TabsContent>
         <TabsContent value="subscription" className="mt-4">
           <SubscriptionTab
